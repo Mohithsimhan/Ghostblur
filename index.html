@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GhostBlur — Zero-Server Screenshot Redactor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <!-- Ambient Background Glow -->
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <!-- Studio Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <span class="brand-name">GhostBlur</span>
+      </div>
+
+      <div class="privacy-pill">
+        <span class="pulse-dot"></span>
+        <span>0 KB Uploaded • Local WASM</span>
+      </div>
+
+      <div id="fileBadge" class="file-badge hidden">
+        <span id="fileMeta">screenshot.png</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="newImgBtn" class="btn ghost hidden" title="Load a different screenshot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Replace</span>
+      </button>
+      <button id="copyBtn" class="btn secondary" disabled title="Copy redacted PNG to clipboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span>Copy PNG</span>
+      </button>
+      <button id="downloadBtn" class="btn primary" disabled title="Download lossless PNG with EXIF stripped">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Export PNG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Studio Workspace -->
+  <main class="studio">
+    <!-- Left Inspector Panel -->
+    <aside class="sidebar">
+      <!-- Primary Scan Action -->
+      <div class="panel-block">
+        <button id="scanBtn" class="btn scan-cta" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+          <span id="scanBtnText">Scan &amp; Auto-Redact</span>
+        </button>
+
+        <label class="switch-row">
+          <div class="switch-info">
+            <span class="switch-title">Dark-Mode OCR Boost</span>
+            <span class="switch-sub">Auto-invert &amp; 2x upscale IDEs</span>
+          </div>
+          <input type="checkbox" id="darkBoost" class="switch-input" checked />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <!-- Detection Rules -->
+      <div class="panel-block">
+        <div class="section-head">
+          <h2>Detection Rules</h2>
+          <span class="section-meta">Auto OCR</span>
+        </div>
+
+        <div class="chip-grid" id="ruleToggles">
+          <label class="rule-chip">
+            <input type="checkbox" value="secrets" checked />
+            <span class="chip-dot"></span>
+            <span>API &amp; .env</span>
+          </label>
+          <label class="rule-chip">
+            <input type="checkbox" value="email" checked />
+            <span class="chip-dot"></span>
+            <span>Emails</span>
+          </label>
+          <label class="rule-chip">
+            <input type="checkbox" value="phone" checked />
+            <span class="chip-dot"></span>
+            <span>Phones</span>
+          </label>
+          <label class="rule-chip">
+            <input type="checkbox" value="ip" checked />
+            <span class="chip-dot"></span>
+            <span>IPv4</span>
+          </label>
+          <label class="rule-chip">
+            <input type="checkbox" value="pan" checked />
+            <span class="chip-dot"></span>
+            <span>PAN Format</span>
+          </label>
+          <label class="rule-chip">
+            <input type="checkbox" value="aadhaar" checked />
+            <span class="chip-dot"></span>
+            <span>12-Digit ID</span>
+          </label>
+          <label class="rule-chip full-span">
+            <input type="checkbox" value="card" checked />
+            <span class="chip-dot"></span>
+            <span>Payment Card Numbers</span>
+          </label>
+        </div>
+
+        <div class="input-group">
+          <label for="customKeywords">Custom Words / Regex</label>
+          <input
+            type="text"
+            id="customKeywords"
+            placeholder="ProjectOrion, staging.io, /EMP-\d{4}/"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <!-- Redaction Style -->
+      <div class="panel-block">
+        <div class="section-head">
+          <h2>Redaction Effect</h2>
+          <span class="section-meta" id="intensityVal">12px</span>
+        </div>
+
+        <div class="segmented" id="modeSegmented" role="radiogroup" aria-label="Redaction style">
+          <button type="button" class="seg-btn active" data-mode="pixelate">Pixelate</button>
+          <button type="button" class="seg-btn" data-mode="blackout">Blackout</button>
+          <button type="button" class="seg-btn" data-mode="blur">Blur</button>
+        </div>
+
+        <div class="slider-wrap" id="strengthWrap">
+          <input type="range" id="intensity" min="6" max="28" value="12" />
+          <div class="slider-labels">
+            <span>Subtle</span>
+            <span>Irreversible</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Privacy Audit -->
+      <div class="panel-block">
+        <div class="section-head">
+          <h2>Privacy Audit</h2>
+          <button id="auditBtn" class="text-btn" disabled>Export .txt</button>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">Redacted</span>
+            <strong id="auditTotal" class="metric-val">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Auto / Manual</span>
+            <strong id="auditSplit" class="metric-val">0 / 0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">EXIF Data</span>
+            <strong class="metric-val ok">Stripped</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Network</span>
+            <strong class="metric-val ok">0 KB</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detected Items List -->
+      <div class="panel-block list-block">
+        <div class="section-head">
+          <h2>Regions <span id="matchCount" class="count-pill">0</span></h2>
+          <span class="section-meta">Hover to locate</span>
+        </div>
+        <ul id="matchList" class="match-list">
+          <li class="empty">Load an image &amp; scan, or drag on canvas.</li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- Right Dot-Grid Canvas Stage -->
+    <section class="stage">
+      <input type="file" id="fileInput" accept="image/*" hidden />
+
+      <!-- Hero Empty Dropzone -->
+      <div id="dropZone" class="empty-stage">
+        <div class="drop-card">
+          <div class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+          </div>
+          <h1>Redact secrets before you share</h1>
+          <p class="drop-desc">
+            Drop any screenshot, click to browse, or press <kbd>Ctrl</kbd> + <kbd>V</kbd>.<br />
+            OCR and pixelation run 100% locally inside your browser memory.
+          </p>
+
+          <div class="drop-actions">
+            <button type="button" id="browseBtn" class="btn primary">Choose Screenshot</button>
+            <button type="button" id="sampleBtn" class="btn secondary">Try Sample .env Screenshot</button>
+          </div>
+
+          <div class="drop-foot">
+            <span>PNG • JPG • WebP</span>
+            <span>•</span>
+            <span>No Uploads</span>
+            <span>•</span>
+            <span>No Account</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Canvas Viewport -->
+      <div id="canvasViewport" class="canvas-viewport hidden">
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="canvas" title="Click and drag to manually redact any area"></canvas>
+
+          <!-- Live Scanning Laser Overlay (Never exported in PNG) -->
+          <div id="scanOverlay" class="scan-overlay hidden" aria-hidden="true">
+            <div class="scan-line"></div>
+            <div class="scan-hud">
+              <div class="spinner"></div>
+              <span id="statusText">Scanning locally...</span>
+              <span id="statusPct" class="mono">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Glass Bottom Toolbar -->
+        <div class="floating-dock">
+          <div class="dock-hint">
+            <span class="dot-accent"></span>
+            <span>Drag on image to redact</span>
+          </div>
+          <div class="dock-sep"></div>
+          <button id="peekBtn" class="dock-btn" disabled title="Hold button or Spacebar to view original">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Peek</span>
+            <kbd>Space</kbd>
+          </button>
+          <button id="undoBtn" class="dock-btn" disabled title="Undo last manual box (Ctrl+Z)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            <span>Undo</span>
+          </button>
+          <button id="clearManualBtn" class="dock-btn danger" disabled title="Clear all manual boxes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            <span>Clear Manual</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="detectors.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
